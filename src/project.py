@@ -404,3 +404,224 @@ def create_new_game():
     return Player(), EnergyCore(), [create_vortek(0, 0)], 0
 
 
+def main():
+    """Initialize Pygame and run the main game loop."""
+    pygame.init()
+    pygame.display.set_caption("Phantom Districts: Core Rush")
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    clock = pygame.time.Clock()
+    title_font = pygame.font.Font(None, 78)
+    heading_font = pygame.font.Font(None, 46)
+    body_font = pygame.font.Font(None, 30)
+
+    player, core, enemies, score = create_new_game()
+    particles = []
+    beam_effect_time = 0.0
+    elapsed_time = 0.0
+    spawn_timer = 4.0
+    high_score = load_high_score()
+    game_state = "title"
+    running = True
+
+    while running:
+        delta_time = clock.tick(FPS) / 1000
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+                elif event.key == pygame.K_p and game_state == "playing":
+                    game_state = "paused"
+                elif event.key == pygame.K_p and game_state == "paused":
+                    game_state = "playing"
+                elif game_state == "title" and event.key in (
+                        pygame.K_RETURN, pygame.K_SPACE):
+                    game_state = "playing"
+                elif game_state == "game_over" and event.key == pygame.K_r:
+                    player, core, enemies, score = create_new_game()
+                    particles = []
+                    beam_effect_time = 0.0
+                    elapsed_time = 0.0
+                    spawn_timer = 4.0
+                    game_state = "playing"
+                elif game_state == "playing":
+                    if event.key == pygame.K_1 and player.activate_riot():
+                        create_particle_burst(
+                            particles, player.position, RIOT_RED, 24
+                        )
+                    elif event.key == pygame.K_2 and player.activate_pure():
+                        create_particle_burst(
+                            particles, player.position, PURE_BLUE, 28
+                        )
+                    elif event.key == pygame.K_3 and player.activate_beam():
+                        beam_effect_time = 0.4
+                        survivors = []
+                        defeated = 0
+                        for enemy in enemies:
+                            if player.position.distance_to(
+                                    enemy.position) <= 220:
+                                create_particle_burst(
+                                    particles, enemy.position,
+                                    CORE_YELLOW, 16
+                                )
+                                defeated += 1
+                            else:
+                                survivors.append(enemy)
+                        enemies = survivors
+                        score += defeated * 2
+
+        if game_state == "playing":
+            player.update(delta_time)
+            core.update(delta_time)
+            beam_effect_time = max(0.0, beam_effect_time - delta_time)
+            elapsed_time += delta_time
+            spawn_timer -= delta_time
+
+            spawn_interval = max(1.35, 4.5 - elapsed_time * 0.035)
+            if spawn_timer <= 0 and len(enemies) < 20:
+                enemies.append(create_vortek(score, elapsed_time))
+                spawn_timer = spawn_interval * random.uniform(0.85, 1.15)
+
+            if player.is_moving and random.random() < delta_time * 35:
+                trail_color = CORE_YELLOW if player.riot_time > 0 else RIOT_RED
+                particles.append(
+                    Particle(player.position, trail_color,
+                             random.uniform(25, 70))
+                )
+
+            for enemy in enemies:
+                enemy.update(player.position, delta_time)
+
+            if circles_collide(player.position, player.radius,
+                               core.position, core.radius):
+                score += 1
+                create_particle_burst(
+                    particles, core.position, CORE_YELLOW, 26
+                )
+                core = EnergyCore()
+                if score % 2 == 0:
+                    enemies.append(create_vortek(score, elapsed_time))
+
+            for enemy in enemies:
+                if circles_collide(player.position, player.radius,
+                                   enemy.position, enemy.radius):
+                    if player.take_damage():
+                        create_particle_burst(
+                            particles, player.position, RIOT_RED, 22
+                        )
+
+            update_particles(particles, delta_time)
+
+            if player.health <= 0:
+                if score > high_score:
+                    high_score = score
+                    save_high_score(high_score)
+                game_state = "game_over"
+
+        draw_background(screen)
+
+        if game_state == "title":
+            draw_text(screen, "PHANTOM DISTRICTS", title_font, RIOT_RED,
+                      (SCREEN_WIDTH // 2, 175), center=True)
+            draw_text(screen, "CORE RUSH", heading_font, CORE_YELLOW,
+                      (SCREEN_WIDTH // 2, 245), center=True)
+            draw_text(screen, f"HIGH SCORE: {high_score}", body_font, WHITE,
+                      (SCREEN_WIDTH // 2, 305), center=True)
+            draw_text(screen, "Collect the cores. Survive the Vorteks.",
+                      body_font, WHITE,
+                      (SCREEN_WIDTH // 2, 355), center=True)
+            draw_text(screen, "WASD / Arrow Keys to Move",
+                      body_font, PURE_BLUE,
+                      (SCREEN_WIDTH // 2, 395), center=True)
+            draw_text(screen, "[1] Riot Speed   [2] Pure Shield   [3] Beam Pulse",
+                      body_font, CORE_YELLOW,
+                      (SCREEN_WIDTH // 2, 435), center=True)
+            draw_text(
+                screen,
+                "Purple: Hunter   Orange: Brute   Green: Glitch",
+                body_font, VORTEX_PURPLE,
+                (SCREEN_WIDTH // 2, 480), center=True,
+            )
+            draw_text(screen, "Press P during the game to Pause",
+                      body_font, PURE_BLUE,
+                      (SCREEN_WIDTH // 2, 520), center=True)
+            draw_text(screen, "Press ENTER or SPACE to Begin",
+                      body_font, WHITE,
+                      (SCREEN_WIDTH // 2, 575), center=True)
+        else:
+            core.draw(screen)
+            for particle in particles:
+                particle.draw(screen)
+            draw_beam_pulse(screen, player.position, beam_effect_time)
+            for enemy in enemies:
+                enemy.draw(screen)
+            player.draw(screen)
+
+            draw_text(screen, f"CORES: {score}", heading_font,
+                      CORE_YELLOW, (25, 22))
+            draw_text(screen, f"HEALTH: {player.health}", body_font,
+                      RIOT_RED, (27, 72))
+            draw_text(screen, f"VORTEKS: {len(enemies)}", body_font,
+                      VORTEX_PURPLE, (27, 104))
+            level = 1 + int(elapsed_time // 20)
+            draw_text(screen, f"LEVEL: {level}", body_font,
+                      WHITE, (27, 136))
+            draw_text(screen, f"TIME: {int(elapsed_time)}s", body_font,
+                      PURE_BLUE, (27, 168))
+            draw_text(screen, f"BEST: {high_score}", body_font,
+                      WHITE, (27, 200))
+
+            draw_power_bar(
+                screen, body_font, "RIOT SPEED", "1", RIOT_RED,
+                player.riot_cooldown, player.riot_cooldown_max, 22,
+                player.riot_time > 0,
+            )
+            draw_power_bar(
+                screen, body_font, "PURE SHIELD", "2", PURE_BLUE,
+                player.pure_cooldown, player.pure_cooldown_max, 76,
+                player.pure_time > 0,
+            )
+            draw_power_bar(
+                screen, body_font, "BEAM PULSE", "3", CORE_YELLOW,
+                player.beam_cooldown, player.beam_cooldown_max, 130,
+                beam_effect_time > 0,
+            )
+
+            if game_state == "paused":
+                overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT),
+                                         pygame.SRCALPHA)
+                overlay.fill((0, 0, 0, 185))
+                screen.blit(overlay, (0, 0))
+                draw_text(screen, "DISTRICT PAUSED", title_font,
+                          PURE_BLUE,
+                          (SCREEN_WIDTH // 2, 300), center=True)
+                draw_text(screen, "Press P to Resume", body_font,
+                          WHITE,
+                          (SCREEN_WIDTH // 2, 390), center=True)
+
+            if game_state == "game_over":
+                overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT),
+                                         pygame.SRCALPHA)
+                overlay.fill((0, 0, 0, 180))
+                screen.blit(overlay, (0, 0))
+                draw_text(screen, "DISTRICT OVERRUN", title_font,
+                          RIOT_RED, (SCREEN_WIDTH // 2, 270), center=True)
+                draw_text(screen, f"Final Core Score: {score}",
+                          heading_font, CORE_YELLOW,
+                          (SCREEN_WIDTH // 2, 345), center=True)
+                draw_text(screen, f"Best Score: {high_score}",
+                          body_font, WHITE,
+                          (SCREEN_WIDTH // 2, 400), center=True)
+                draw_text(screen, "Press R to Restart",
+                          body_font, WHITE,
+                          (SCREEN_WIDTH // 2, 455), center=True)
+
+        pygame.display.flip()
+
+    pygame.quit()
+
+
+if __name__ == "__main__":
+    main()
