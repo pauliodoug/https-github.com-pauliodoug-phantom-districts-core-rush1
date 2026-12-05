@@ -29,4 +29,51 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HIGH_SCORE_FILE = PROJECT_ROOT / "data" / "high_scores.csv"
 
 
+class Player:
+    """Represent Daryn and manage his movement, health, and damage."""
 
+    def __init__(self):
+        self.position = pygame.Vector2(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
+        self.radius = 20
+        self.base_speed = 320
+        self.health = 3
+        self.invincible_time = 0.0
+        self.riot_time = 0.0
+        self.riot_cooldown = 0.0
+        self.pure_time = 0.0
+        self.pure_cooldown = 0.0
+        self.beam_cooldown = 0.0
+        self.is_moving = False
+
+        self.riot_cooldown_max = 7.0
+        self.pure_cooldown_max = 10.0
+        self.beam_cooldown_max = 8.0
+
+    def update(self, delta_time):
+        """Move the player using WASD or arrow-key input."""
+        keys = pygame.key.get_pressed()
+        direction = pygame.Vector2(
+            keys[pygame.K_d] + keys[pygame.K_RIGHT]
+            - keys[pygame.K_a] - keys[pygame.K_LEFT],
+            keys[pygame.K_s] + keys[pygame.K_DOWN]
+            - keys[pygame.K_w] - keys[pygame.K_UP],
+        )
+
+        self.is_moving = direction.length_squared() > 0
+        if self.is_moving:
+            direction = direction.normalize()
+            speed = self.base_speed * (1.7 if self.riot_time > 0 else 1)
+            self.position += direction * speed * delta_time
+
+        self.position.x = max(self.radius, min(SCREEN_WIDTH - self.radius,
+                                               self.position.x))
+        self.position.y = max(self.radius, min(SCREEN_HEIGHT - self.radius,
+                                               self.position.y))
+        self.invincible_time = max(0.0, self.invincible_time - delta_time)
+        self.riot_time = max(0.0, self.riot_time - delta_time)
+        self.riot_cooldown = max(0.0, self.riot_cooldown - delta_time)
+        self.pure_time = max(0.0, self.pure_time - delta_time)
+        self.pure_cooldown = max(0.0, self.pure_cooldown - delta_time)
+        self.beam_cooldown = max(0.0, self.beam_cooldown - delta_time)
+
+    
