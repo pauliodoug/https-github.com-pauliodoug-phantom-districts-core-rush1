@@ -76,4 +76,62 @@ class Player:
         self.pure_cooldown = max(0.0, self.pure_cooldown - delta_time)
         self.beam_cooldown = max(0.0, self.beam_cooldown - delta_time)
 
-    
+    def activate_riot(self):
+        """Activate a temporary Riot District speed boost."""
+        if self.riot_cooldown <= 0:
+            self.riot_time = 2.5
+            self.riot_cooldown = self.riot_cooldown_max
+            return True
+        return False
+
+    def activate_pure(self):
+        """Activate a Pure District shield that blocks all damage."""
+        if self.pure_cooldown <= 0:
+            self.pure_time = 3.0
+            self.pure_cooldown = self.pure_cooldown_max
+            return True
+        return False
+
+    def activate_beam(self):
+        """Start the Beam District pulse when its cooldown is ready."""
+        if self.beam_cooldown <= 0:
+            self.beam_cooldown = self.beam_cooldown_max
+            return True
+        return False
+
+    def take_damage(self):
+        """Remove one health point unless temporary immunity is active."""
+        if self.pure_time > 0:
+            return False
+        if self.invincible_time <= 0:
+            self.health -= 1
+            self.invincible_time = 1.25
+            return True
+        return False
+
+    def draw(self, surface):
+        """Draw Daryn as a glowing Riot District runner."""
+        center = (round(self.position.x), round(self.position.y))
+        glow = pygame.Surface((70, 70), pygame.SRCALPHA)
+        glow_color = CORE_YELLOW if self.riot_time > 0 else RIOT_RED
+        pygame.draw.circle(glow, (*glow_color, 65), (35, 35), 31)
+        surface.blit(glow, (center[0] - 35, center[1] - 35))
+
+        if self.pure_time > 0:
+            shield_radius = self.radius + 12 + int(math.sin(
+                pygame.time.get_ticks() * 0.012) * 3)
+            pygame.draw.circle(surface, PURE_BLUE, center, shield_radius, 4)
+
+        visible = self.invincible_time <= 0 or int(self.invincible_time * 12) % 2
+        if visible:
+            pygame.draw.circle(surface, RIOT_RED, center, self.radius)
+            pygame.draw.circle(surface, WHITE, center, self.radius, 3)
+            pygame.draw.polygon(
+                surface,
+                WHITE,
+                [(center[0] + 8, center[1]),
+                 (center[0] - 6, center[1] - 8),
+                 (center[0] - 6, center[1] + 8)],
+            )
+
+
