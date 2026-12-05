@@ -361,3 +361,46 @@ def draw_beam_pulse(surface, position, effect_time):
                  (position.x - radius - 6, position.y - radius - 6))
 
 
+def create_vortek(score, elapsed_time):
+    """Create an enemy appropriate for the current difficulty level."""
+    level = 1 + int(elapsed_time // 20)
+    base_speed = min(255, 120 + level * 7 + score * 2)
+
+    if level >= 3:
+        enemy_type = random.choices(
+            ("hunter", "brute", "glitch"), weights=(55, 20, 25)
+        )[0]
+    elif level >= 2:
+        enemy_type = random.choices(
+            ("hunter", "brute"), weights=(75, 25)
+        )[0]
+    else:
+        enemy_type = "hunter"
+
+    return Vortek(base_speed, enemy_type)
+
+
+def load_high_score():
+    """Return the saved high score, or zero if no valid save exists."""
+    try:
+        with open(HIGH_SCORE_FILE, "r", newline="", encoding="utf-8") as file:
+            scores = csv.DictReader(file)
+            return max((int(row["score"]) for row in scores), default=0)
+    except (FileNotFoundError, KeyError, TypeError, ValueError):
+        return 0
+
+
+def save_high_score(score):
+    """Save the player's best score to the project data folder."""
+    HIGH_SCORE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(HIGH_SCORE_FILE, "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=("player", "score"))
+        writer.writeheader()
+        writer.writerow({"player": "Paul", "score": score})
+
+
+def create_new_game():
+    """Create and return all objects required for a fresh game."""
+    return Player(), EnergyCore(), [create_vortek(0, 0)], 0
+
+
