@@ -264,3 +264,100 @@ def random_position(margin):
     )
 
 
+def spawn_at_edge():
+    """Return a random position just inside one edge of the screen."""
+    edge = random.choice(("top", "bottom", "left", "right"))
+    if edge == "top":
+        return pygame.Vector2(random.randint(0, SCREEN_WIDTH), 20)
+    if edge == "bottom":
+        return pygame.Vector2(random.randint(0, SCREEN_WIDTH), SCREEN_HEIGHT - 20)
+    if edge == "left":
+        return pygame.Vector2(20, random.randint(0, SCREEN_HEIGHT))
+    return pygame.Vector2(SCREEN_WIDTH - 20,
+                          random.randint(0, SCREEN_HEIGHT))
+
+
+def circles_collide(first_position, first_radius,
+                    second_position, second_radius):
+    """Return True when two circular game objects overlap."""
+    combined_radius = first_radius + second_radius
+    return first_position.distance_squared_to(second_position) <= combined_radius ** 2
+
+
+def draw_background(surface):
+    """Draw a dark neon grid behind the game objects."""
+    surface.fill(BACKGROUND)
+    for x_position in range(0, SCREEN_WIDTH, 40):
+        pygame.draw.line(surface, GRID_COLOR,
+                         (x_position, 0), (x_position, SCREEN_HEIGHT))
+    for y_position in range(0, SCREEN_HEIGHT, 40):
+        pygame.draw.line(surface, GRID_COLOR,
+                         (0, y_position), (SCREEN_WIDTH, y_position))
+
+
+def draw_text(surface, text, font, color, position, center=False):
+    """Render text at a position, optionally centered on that position."""
+    text_surface = font.render(text, True, color)
+    text_rectangle = text_surface.get_rect()
+    if center:
+        text_rectangle.center = position
+    else:
+        text_rectangle.topleft = position
+    surface.blit(text_surface, text_rectangle)
+
+
+def create_particle_burst(particles, position, color, amount=18):
+    """Add a colorful particle burst at the supplied position."""
+    for _ in range(amount):
+        particles.append(
+            Particle(position, color, random.uniform(80, 260))
+        )
+
+
+def update_particles(particles, delta_time):
+    """Update particles and remove every particle whose life has ended."""
+    for particle in particles:
+        particle.update(delta_time)
+    particles[:] = [particle for particle in particles if particle.life > 0]
+
+
+def draw_power_bar(surface, font, label, key, color,
+                   cooldown, cooldown_max, y_position, active=False):
+    """Draw one labeled district-power cooldown bar."""
+    bar_x = SCREEN_WIDTH - 315
+    bar_width = 280
+    ready_amount = 1 - cooldown / cooldown_max
+    ready_amount = max(0, min(1, ready_amount))
+
+    status = "ACTIVE" if active else "READY" if cooldown <= 0 else "CHARGING"
+    draw_text(surface, f"[{key}] {label} - {status}", font, color,
+              (bar_x, y_position))
+    pygame.draw.rect(surface, (45, 45, 65),
+                     (bar_x, y_position + 27, bar_width, 10),
+                     border_radius=5)
+    pygame.draw.rect(surface, color,
+                     (bar_x, y_position + 27,
+                      int(bar_width * ready_amount), 10),
+                     border_radius=5)
+
+
+def draw_beam_pulse(surface, position, effect_time):
+    """Draw an expanding Beam District attack ring."""
+    if effect_time <= 0:
+        return
+    progress = 1 - effect_time / 0.4
+    radius = max(20, int(220 * progress))
+    alpha = max(0, int(255 * effect_time / 0.4))
+    pulse_surface = pygame.Surface((radius * 2 + 12, radius * 2 + 12),
+                                   pygame.SRCALPHA)
+    pygame.draw.circle(
+        pulse_surface,
+        (*CORE_YELLOW, alpha),
+        (radius + 6, radius + 6),
+        radius,
+        6,
+    )
+    surface.blit(pulse_surface,
+                 (position.x - radius - 6, position.y - radius - 6))
+
+
