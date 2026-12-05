@@ -197,3 +197,70 @@ class EnergyCore:
         )
         pygame.draw.circle(surface, CORE_YELLOW, center, 5)
 
+
+class Vortek:
+    """Represent one of three Vortek enemy types."""
+
+    def __init__(self, speed, enemy_type="hunter"):
+        self.position = spawn_at_edge()
+        self.enemy_type = enemy_type
+        self.phase = random.uniform(0, math.tau)
+
+        if enemy_type == "brute":
+            self.radius = 29
+            self.speed = speed * 0.68
+            self.color = BRUTE_ORANGE
+        elif enemy_type == "glitch":
+            self.radius = 14
+            self.speed = speed * 1.35
+            self.color = GLITCH_GREEN
+        else:
+            self.radius = 18
+            self.speed = speed
+            self.color = VORTEX_PURPLE
+
+    def update(self, player_position, delta_time):
+        """Move toward the player using behavior based on enemy type."""
+        direction = player_position - self.position
+        if direction.length_squared() <= 0:
+            return
+
+        direction = direction.normalize()
+        if self.enemy_type == "glitch":
+            self.phase += delta_time * 9
+            sideways = pygame.Vector2(-direction.y, direction.x)
+            direction = (direction + sideways * math.sin(self.phase) * 0.8)
+            direction = direction.normalize()
+
+        self.position += direction * self.speed * delta_time
+
+    def draw(self, surface):
+        """Draw a distinct shape and color for each Vortek type."""
+        center = (round(self.position.x), round(self.position.y))
+        points = []
+        for index in range(8):
+            angle = index * math.pi / 4
+            radius = self.radius if index % 2 == 0 else self.radius * 0.6
+            points.append((center[0] + math.cos(angle) * radius,
+                           center[1] + math.sin(angle) * radius))
+        pygame.draw.polygon(surface, self.color, points)
+        inner_radius = 11 if self.enemy_type == "brute" else 7
+        pygame.draw.circle(surface, BACKGROUND, center, inner_radius)
+        pygame.draw.circle(surface, RIOT_RED, center, 3)
+
+        if self.enemy_type == "brute":
+            pygame.draw.circle(surface, self.color, center, self.radius + 5, 3)
+        elif self.enemy_type == "glitch":
+            pygame.draw.line(surface, WHITE,
+                             (center[0] - 18, center[1] - 5),
+                             (center[0] + 18, center[1] - 5), 2)
+
+
+def random_position(margin):
+    """Return a random position inside the playable screen area."""
+    return pygame.Vector2(
+        random.randint(margin, SCREEN_WIDTH - margin),
+        random.randint(margin, SCREEN_HEIGHT - margin),
+    )
+
+
