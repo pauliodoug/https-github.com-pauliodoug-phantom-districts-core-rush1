@@ -135,3 +135,65 @@ class Player:
             )
 
 
+class Particle:
+    """Represent a short-lived colored visual-effect particle."""
+
+    def __init__(self, position, color, speed=160):
+        self.position = pygame.Vector2(position)
+        angle = random.uniform(0, math.tau)
+        self.velocity = pygame.Vector2(math.cos(angle), math.sin(angle)) * speed
+        self.color = color
+        self.life = random.uniform(0.35, 0.75)
+        self.max_life = self.life
+        self.radius = random.randint(3, 7)
+
+    def update(self, delta_time):
+        """Move, slow, and age the particle."""
+        self.position += self.velocity * delta_time
+        self.velocity *= 0.94
+        self.life -= delta_time
+
+    def draw(self, surface):
+        """Draw the particle with opacity based on its remaining life."""
+        if self.life <= 0:
+            return
+        alpha = int(255 * self.life / self.max_life)
+        size = self.radius * 2
+        particle_surface = pygame.Surface((size, size), pygame.SRCALPHA)
+        pygame.draw.circle(
+            particle_surface,
+            (*self.color, alpha),
+            (self.radius, self.radius),
+            self.radius,
+        )
+        surface.blit(particle_surface,
+                     (self.position.x - self.radius,
+                      self.position.y - self.radius))
+
+
+class EnergyCore:
+    """Represent a collectible core that increases the player's score."""
+
+    def __init__(self):
+        self.position = random_position(70)
+        self.radius = 14
+        self.pulse = random.uniform(0, math.tau)
+
+    def update(self, delta_time):
+        """Advance the core's pulsing animation."""
+        self.pulse += delta_time * 4
+
+    def draw(self, surface):
+        """Draw a rotating, pulsing energy core."""
+        center = (round(self.position.x), round(self.position.y))
+        pulse_radius = self.radius + 5 + int(math.sin(self.pulse) * 3)
+        pygame.draw.circle(surface, CORE_YELLOW, center, pulse_radius, 2)
+        pygame.draw.rect(
+            surface,
+            WHITE,
+            (center[0] - 9, center[1] - 9, 18, 18),
+            2,
+            border_radius=3,
+        )
+        pygame.draw.circle(surface, CORE_YELLOW, center, 5)
+
