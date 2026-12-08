@@ -2,11 +2,11 @@
 
 ## Demo
 
-Demo Video: To be added after the project is complete.
+Demo Video: https://youtu.be/Mu4u6h-QE6o
 
 ## GitHub Repository
 
-GitHub Repo: https-github.com-pauliodoug-phantom-districts-core-rush1
+GitHub Repo: https://github.com/pauliodoug/https-github.com-pauliodoug-phantom-districts-core-rush1 
 
 ## Description
 
@@ -19,7 +19,7 @@ The current version includes a title screen, keyboard movement, collectible core
 - `src/project.py` contains the game loop, classes, collision logic, drawing code, and game states.
 - `requirements.txt` lists the third-party library needed to run the game.
 - `data/high_scores.csv` stores the player's best score for a future update.
-- 
+
 
 ## How to Run
 
